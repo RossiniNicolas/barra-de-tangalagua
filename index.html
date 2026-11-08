@@ -1879,25 +1879,40 @@
       const [supplier, setSupplier] = useState(initialData?.supplier || '');
       const [date, setDate] = useState(initialData?.date || new Date().toISOString().split('T')[0]);
       const [isConsignment, setIsConsignment] = useState(initialData?.isConsignment || false);
-      const [selectedInvId, setSelectedInvId] = useState(inventory[0]?.id || '');
+      const [customDrinkName, setCustomDrinkName] = useState('');
+      const [bottleSizeMl, setBottleSizeMl] = useState(750);
       const [bottles, setBottles] = useState(6);
       const [cost, setCost] = useState(50000);
       const [items, setItems] = useState(initialData?.items || []);
 
       const handleAddItem = () => {
-        const inv = inventory.find((i) => i.id === selectedInvId);
-        if (!inv) return;
+        const trimmedName = customDrinkName.trim();
+        if (!trimmedName) return;
+
         const bCount = parseInt(bottles) || 1;
         const cTotal = parseFloat(cost) || 0;
-        setItems([...items, {
-          inventoryId: inv.id,
-          name: inv.name,
-          bottles: bCount,
-          bottleSizeMl: inv.bottleSizeMl,
-          addedMl: bCount * inv.bottleSizeMl,
-          cost: cTotal,
-          costPerBottle: Math.round(cTotal / bCount)
-        }]);
+        const bSize = parseInt(bottleSizeMl) || 750;
+
+        // Buscar si ya existe en catálogo para mantener ID o generar uno consistente
+        const existingInv = inventory.find(
+          (i) => i.name.toLowerCase() === trimmedName.toLowerCase()
+        );
+        const invId = existingInv ? existingInv.id : `inv-${trimmedName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')}`;
+
+        setItems([
+          ...items,
+          {
+            inventoryId: invId,
+            name: trimmedName,
+            bottles: bCount,
+            bottleSizeMl: bSize,
+            addedMl: bCount * bSize,
+            cost: cTotal,
+            costPerBottle: Math.round(cTotal / bCount)
+          }
+        ]);
+
+        setCustomDrinkName('');
       };
 
       const handleSubmit = (e) => {
@@ -1933,20 +1948,76 @@
               </div>
 
               <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
-                <span className="font-bold text-white">Agregar Bebidas:</span>
-                <div className="grid grid-cols-3 gap-2">
-                  <select value={selectedInvId} onChange={(e) => setSelectedInvId(e.target.value)} className="bg-slate-900 border border-slate-800 text-white rounded-xl px-2 py-2 text-xs">
-                    {inventory.map((inv) => <option key={inv.id} value={inv.id}>{inv.name}</option>)}
-                  </select>
-                  <input type="number" min="1" value={bottles} onChange={(e) => setBottles(e.target.value)} placeholder="Botellas" className="bg-slate-900 border border-slate-800 text-white rounded-xl px-2 py-2 font-mono" />
-                  <input type="number" min="0" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="Costo Total" className="bg-slate-900 border border-slate-800 text-white rounded-xl px-2 py-2 font-mono" />
+                <span className="font-bold text-white">Cargar Bebida / Insumo:</span>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Nombre de la Bebida</label>
+                  <input
+                    type="text"
+                    list="registered-drinks-list"
+                    placeholder="Ej: Fernet Branca 750ml, Campari, Vodka Smirnoff..."
+                    value={customDrinkName}
+                    onChange={(e) => setCustomDrinkName(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white text-xs outline-none focus:border-purple-500 font-bold"
+                  />
+                  <datalist id="registered-drinks-list">
+                    {inventory.map((inv) => (
+                      <option key={inv.id} value={inv.name} />
+                    ))}
+                  </datalist>
                 </div>
-                <button type="button" onClick={handleAddItem} className="w-full py-2 rounded-xl bg-slate-850 text-purple-300 font-bold border border-purple-800/40">+ Agregar Ítem</button>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[10px] text-slate-400 mb-1">Tamaño Envase (cc)</label>
+                    <input
+                      type="number"
+                      step="50"
+                      min="100"
+                      value={bottleSizeMl}
+                      onChange={(e) => setBottleSizeMl(e.target.value)}
+                      placeholder="Ej: 750"
+                      className="w-full bg-slate-900 border border-slate-800 text-white rounded-xl px-2.5 py-2 font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-400 mb-1">Cant. Botellas</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={bottles}
+                      onChange={(e) => setBottles(e.target.value)}
+                      placeholder="Botellas"
+                      className="w-full bg-slate-900 border border-slate-800 text-white rounded-xl px-2.5 py-2 font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-400 mb-1">Costo Total ($)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={cost}
+                      onChange={(e) => setCost(e.target.value)}
+                      placeholder="Costo Total"
+                      className="w-full bg-slate-900 border border-slate-800 text-white rounded-xl px-2.5 py-2 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddItem}
+                  className="w-full py-2 rounded-xl bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white font-bold border border-purple-700/50 transition-all"
+                >
+                  + Agregar Bebida a la Factura
+                </button>
               </div>
 
               {items.map((it, idx) => (
                 <div key={idx} className="flex justify-between items-center p-2 rounded-lg bg-slate-950 border border-slate-800">
-                  <span className="text-white font-bold">{it.name} ({it.bottles} bot.)</span>
+                  <div>
+                    <span className="text-white font-bold">{it.name}</span>
+                    <span className="text-[10px] text-slate-400 ml-2">({it.bottles} bot. &bull; {it.bottleSizeMl}cc)</span>
+                  </div>
                   <div className="flex items-center gap-2">
                     <span className="text-emerald-400 font-mono font-bold">${it.cost.toLocaleString('es-AR')}</span>
                     <button type="button" onClick={() => setItems(items.filter((_, i) => i !== idx))} className="text-slate-500 hover:text-rose-400"><Icons.Trash2 className="w-3.5 h-3.5" /></button>
