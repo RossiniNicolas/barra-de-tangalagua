@@ -32,9 +32,13 @@
     }
     /* Estilos de Impresión Térmica */
     @media print {
-      body {
+      html, body {
         background: white !important;
         color: black !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
       }
       body * {
         visibility: hidden;
@@ -47,13 +51,16 @@
         left: 0;
         top: 0;
         width: 100%;
-        margin: 0;
-        padding: 0;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
         display: block !important;
+        page-break-after: avoid !important;
+        page-break-inside: avoid !important;
       }
       @page {
-        size: auto;
-        margin: 0;
+        size: 80mm auto;
+        margin: 0mm !important;
       }
     }
   </style>
@@ -224,7 +231,8 @@
 
     function triggerThermalPrint(sale, format = '80mm') {
       try {
-        const widthMm = format === '58mm' ? '48mm' : '72mm';
+        const paperWidth = format === '58mm' ? '58mm' : '80mm';
+        const contentWidth = format === '58mm' ? '48mm' : '72mm';
         const printContent = `
           <!DOCTYPE html>
           <html>
@@ -232,66 +240,79 @@
             <meta charset="utf-8">
             <title>Ticket #${sale.ticketNumber} - TANGALAGUA</title>
             <style>
-              @page { size: auto; margin: 0; }
-              body {
-                margin: 0;
-                padding: 4px;
+              @page {
+                size: ${paperWidth} auto;
+                margin: 0mm !important;
+              }
+              html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                height: fit-content !important;
+                min-height: 0 !important;
+                width: ${contentWidth};
+                max-width: ${contentWidth};
                 font-family: 'Courier New', Courier, monospace;
                 font-size: 11px;
-                line-height: 1.25;
+                line-height: 1.2;
                 color: #000;
                 background: #fff;
-                width: ${widthMm};
-                max-width: ${widthMm};
+                overflow: hidden;
+              }
+              .ticket-wrapper {
+                padding: 2mm 1mm 1mm 1mm;
+                page-break-after: avoid;
+                page-break-inside: avoid;
               }
               .text-center { text-align: center; }
               .bold { font-weight: bold; }
-              .divider { border-top: 1px dashed #000; margin: 4px 0; }
+              .divider { border-top: 1px dashed #000; margin: 3px 0; }
               .row { display: flex; justify-content: space-between; margin: 2px 0; }
-              .big-ticket { font-size: 22px; font-weight: 900; margin: 3px 0; text-align: center; }
-              .ingredients { font-size: 9px; color: #444; padding-left: 6px; }
+              .big-ticket { font-size: 22px; font-weight: 900; margin: 2px 0; text-align: center; }
+              .ingredients { font-size: 9px; color: #333; padding-left: 4px; }
             </style>
           </head>
           <body>
-            <div class="text-center">
-              <div class="bold" style="font-size:15px; text-transform:uppercase;">TANGALAGUA</div>
-              <div style="font-size:10px;">BAR & DRINKS MANAGEMENT</div>
-              <div style="font-size:10px; margin-top:2px;">Fecha: ${sale.date} ${sale.timestamp}</div>
-              <div style="font-size:10px;">Barra: ${sale.station}</div>
-              <div style="font-size:10px;">Cajero: ${sale.cashierName}</div>
-              <div class="divider"></div>
-              <div style="font-size:10px; font-weight:bold;">ORDEN DE DESPACHO</div>
-              <div class="big-ticket"># ${sale.ticketNumber}</div>
-            </div>
-            <div class="divider"></div>
-            <div class="row bold" style="font-size:10px;">
-              <span>CANT / ARTICULO</span>
-              <span>IMPORTE</span>
-            </div>
-            <div class="divider"></div>
-            ${sale.items.map((item) => `
-              <div>
-                <div class="row">
-                  <span class="bold">${item.qty}x ${item.name}</span>
-                  <span>$${(item.price * item.qty).toLocaleString('es-AR')}</span>
-                </div>
-                ${item.ingredientsSummary ? `<div class="ingredients">↳ Insumos: ${item.ingredientsSummary}</div>` : ''}
+            <div class="ticket-wrapper">
+              <div class="text-center">
+                <div class="bold" style="font-size:15px; text-transform:uppercase;">TANGALAGUA</div>
+                <div style="font-size:10px;">BAR & DRINKS MANAGEMENT</div>
+                <div style="font-size:10px; margin-top:2px;">Fecha: ${sale.date} ${sale.timestamp}</div>
+                <div style="font-size:10px;">Barra: ${sale.station}</div>
+                <div style="font-size:10px;">Cajero: ${sale.cashierName}</div>
+                <div class="divider"></div>
+                <div style="font-size:10px; font-weight:bold;">ORDEN DE DESPACHO</div>
+                <div class="big-ticket"># ${sale.ticketNumber}</div>
               </div>
-            `).join('')}
-            <div class="divider"></div>
-            <div class="row bold" style="font-size: 14px;">
-              <span>TOTAL:</span>
-              <span>$${sale.total.toLocaleString('es-AR')}</span>
-            </div>
-            <div class="row" style="font-size: 10px;">
-              <span>Forma de Pago:</span>
-              <span class="bold">${sale.paymentMethod}</span>
-            </div>
-            <div class="divider"></div>
-            <div class="text-center" style="margin-top: 6px;">
-              <div class="bold" style="font-size: 11px;">CANJEAR EN BARRA</div>
-              <div style="font-size: 8px;">Válido únicamente para la noche de emisión</div>
-              <div style="letter-spacing: 2px; margin-top: 4px; font-size: 10px;">* ${sale.id} *</div>
+              <div class="divider"></div>
+              <div class="row bold" style="font-size:10px;">
+                <span>CANT / ARTICULO</span>
+                <span>IMPORTE</span>
+              </div>
+              <div class="divider"></div>
+              ${sale.items.map((item) => `
+                <div>
+                  <div class="row">
+                    <span class="bold">${item.qty}x ${item.name}</span>
+                    <span>$${(item.price * item.qty).toLocaleString('es-AR')}</span>
+                  </div>
+                  ${item.ingredientsSummary ? `<div class="ingredients">↳ Insumos: ${item.ingredientsSummary}</div>` : ''}
+                </div>
+              `).join('')}
+              <div class="divider"></div>
+              <div class="row bold" style="font-size: 14px;">
+                <span>TOTAL:</span>
+                <span>$${sale.total.toLocaleString('es-AR')}</span>
+              </div>
+              <div class="row" style="font-size: 10px;">
+                <span>Forma de Pago:</span>
+                <span class="bold">${sale.paymentMethod}</span>
+              </div>
+              <div class="divider"></div>
+              <div class="text-center" style="margin-top: 4px; padding-bottom: 1mm;">
+                <div class="bold" style="font-size: 11px;">CANJEAR EN BARRA</div>
+                <div style="font-size: 8px;">Válido únicamente para la noche de emisión</div>
+                <div style="letter-spacing: 2px; margin-top: 2px; font-size: 10px;">* ${sale.id} *</div>
+              </div>
             </div>
           </body>
           </html>
@@ -607,7 +628,8 @@
             ingredientsSummary: c.ingredients.map((i) => `${i.cc * c.qty}cc ${i.name}`).join(', ')
           })),
           total: saleTotal,
-          paymentMethod
+          paymentMethod,
+          shiftClosed: false
         };
 
         const newSalesHistory = [newSale, ...salesHistory];
@@ -629,6 +651,30 @@
         if (autoPrint) {
           triggerThermalPrint(newSale, ticketFormat);
         }
+      };
+
+      const handleConfirmCloseShift = (cashierId, shouldPrint = false) => {
+        if (shouldPrint) {
+          window.print();
+        }
+
+        // Marcar las ventas abiertas de este cajero como cerradas para reiniciar su caja
+        const updatedSales = salesHistory.map((s) =>
+          s.cashierId === cashierId && !s.shiftClosed ? { ...s, shiftClosed: true } : s
+        );
+
+        // Reiniciar el fondo fijo y acumulado de turno de este cajero a $0
+        const updatedCashiers = cashiers.map((c) =>
+          c.id === cashierId ? { ...c, initialCash: 0, totalSales: 0 } : c
+        );
+
+        setSalesHistory(updatedSales);
+        setCashiers(updatedCashiers);
+        setCart([]);
+        setShowCloseCashModal(false);
+
+        syncLiveCollection('sales', updatedSales);
+        syncLiveCollection('cashiers', updatedCashiers);
       };
 
       if (!session) {
@@ -934,8 +980,9 @@
           {showCloseCashModal && activeCashier && (
             <CloseCashModal
               cashier={activeCashier}
-              salesHistory={salesHistory.filter((s) => s.cashierId === activeCashier.id)}
+              salesHistory={salesHistory.filter((s) => s.cashierId === activeCashier.id && !s.shiftClosed)}
               onClose={() => setShowCloseCashModal(false)}
+              onConfirmCloseShift={(shouldPrint) => handleConfirmCloseShift(activeCashier.id, shouldPrint)}
             />
           )}
           {lastSaleTicket && (
@@ -1020,14 +1067,43 @@
             provider: 'FIREBASE_AUTH'
           });
         } catch (firebaseErr) {
-          setIsLoadingAuth(false);
-          const errCode = firebaseErr.message || '';
-          if (errCode.includes('auth/wrong-password') || errCode.includes('auth/invalid-credential')) {
-            setErrorMsg('Contraseña incorrecta para admin@experienceqr.com.');
-          } else if (errCode.includes('PASSWORD_LOGIN_DISABLED') || errCode.includes('operation-not-allowed')) {
-            setErrorMsg('En Firebase Console activa el proveedor Email/Password en Sign-in method.');
-          } else {
-            setErrorMsg(`Error de inicio de sesión: ${errCode}`);
+          // Respaldo vía REST API oficial de Google Identity Toolkit si el dominio local no está autorizado en el SDK
+          try {
+            const restUrl = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${firebaseConfig.apiKey}`;
+            const response = await fetch(restUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                email: emailTrimmed,
+                password: passTrimmed,
+                returnSecureToken: true
+              })
+            });
+            const data = await response.json();
+            if (response.ok && data.localId) {
+              setIsLoadingAuth(false);
+              onLoginSuccess({
+                role: 'ADMIN',
+                email: data.email,
+                uid: data.localId,
+                idToken: data.idToken,
+                provider: 'FIREBASE_REST'
+              });
+              return;
+            }
+            throw new Error(data.error?.message || firebaseErr.message);
+          } catch (fallbackErr) {
+            setIsLoadingAuth(false);
+            const errCode = fallbackErr.message || firebaseErr.message || '';
+            if (errCode.includes('INVALID_PASSWORD') || errCode.includes('INVALID_LOGIN_CREDENTIALS') || errCode.includes('wrong-password') || errCode.includes('invalid-credential')) {
+              setErrorMsg('Contraseña incorrecta para el usuario de Firebase.');
+            } else if (errCode.includes('EMAIL_NOT_FOUND') || errCode.includes('user-not-found')) {
+              setErrorMsg('El correo ingresado no está registrado en Firebase Authentication.');
+            } else if (errCode.includes('PASSWORD_LOGIN_DISABLED') || errCode.includes('operation-not-allowed')) {
+              setErrorMsg('El método Email/Password está deshabilitado en Firebase Console > Authentication > Sign-in method.');
+            } else {
+              setErrorMsg(`No se pudo iniciar sesión: ${errCode}`);
+            }
           }
         }
       };
@@ -2685,7 +2761,10 @@
       const [showSummaryDrawer, setShowSummaryDrawer] = useState(false);
       const [selectedCategory, setSelectedCategory] = useState('ALL');
 
-      const mySales = useMemo(() => salesHistory.filter((s) => s.cashierId === activeCashier.id), [salesHistory, activeCashier]);
+      const mySales = useMemo(
+        () => salesHistory.filter((s) => s.cashierId === activeCashier.id && !s.shiftClosed),
+        [salesHistory, activeCashier]
+      );
       const accumulatedCash = useMemo(() => mySales.filter((s) => s.paymentMethod === 'EFECTIVO').reduce((acc, s) => acc + s.total, 0), [mySales]);
       const accumulatedQr = useMemo(() => mySales.filter((s) => s.paymentMethod === 'MERCADO_PAGO').reduce((acc, s) => acc + s.total, 0), [mySales]);
       const accumulatedCard = useMemo(() => mySales.filter((s) => s.paymentMethod === 'TARJETA').reduce((acc, s) => acc + s.total, 0), [mySales]);
@@ -2856,30 +2935,44 @@
       );
     }
 
-    function CloseCashModal({ cashier, salesHistory, onClose }) {
+    function CloseCashModal({ cashier, salesHistory, onClose, onConfirmCloseShift }) {
       const cashSales = salesHistory.filter((s) => s.paymentMethod === 'EFECTIVO').reduce((acc, s) => acc + s.total, 0);
       const qrSales = salesHistory.filter((s) => s.paymentMethod === 'MERCADO_PAGO').reduce((acc, s) => acc + s.total, 0);
       const cardSales = salesHistory.filter((s) => s.paymentMethod === 'TARJETA').reduce((acc, s) => acc + s.total, 0);
       const totalSales = cashSales + qrSales + cardSales;
-      const inDrawer = cashSales + cashier.initialCash;
+      const inDrawer = cashSales + (cashier.initialCash || 0);
 
       return (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-black text-white">Arqueo & Cierre de Caja</h3>
-            <p className="text-xs text-slate-400">{cashier.name} &bull; {cashier.station}</p>
+            <div>
+              <h3 className="text-base font-black text-white">Arqueo & Cierre de Caja</h3>
+              <p className="text-xs text-slate-400">{cashier.name} &bull; {cashier.station}</p>
+            </div>
             <div className="space-y-2 p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono">
-              <div className="flex justify-between text-slate-400"><span>Fondo Inicial:</span><span>${cashier.initialCash.toLocaleString('es-AR')}</span></div>
+              <div className="flex justify-between text-slate-400"><span>Fondo Inicial:</span><span>${(cashier.initialCash || 0).toLocaleString('es-AR')}</span></div>
               <div className="flex justify-between text-slate-400"><span>Ventas Efectivo:</span><span>${cashSales.toLocaleString('es-AR')}</span></div>
               <div className="flex justify-between text-cyan-400"><span>Ventas MercadoPago:</span><span>${qrSales.toLocaleString('es-AR')}</span></div>
               <div className="flex justify-between text-purple-400"><span>Ventas Tarjeta:</span><span>${cardSales.toLocaleString('es-AR')}</span></div>
               <div className="border-t border-slate-800 pt-2 flex justify-between text-sm font-black text-white"><span>TOTAL VENTAS:</span><span>${totalSales.toLocaleString('es-AR')}</span></div>
               <div className="border-t border-slate-800 pt-2 flex justify-between text-sm font-black text-emerald-400"><span>EFECTIVO A ENTREGAR:</span><span>${inDrawer.toLocaleString('es-AR')}</span></div>
             </div>
+            <div className="p-2.5 rounded-xl bg-amber-950/40 border border-amber-800/40 text-[11px] text-amber-300">
+              ℹ️ Al confirmar el cierre, la caja de este cajero se reiniciará a <strong>$0</strong> para el próximo día operativo.
+            </div>
             <div className="flex gap-2">
-              <button onClick={onClose} className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">Volver</button>
-              <button onClick={() => { window.print(); onClose(); }} className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs shadow-lg flex items-center justify-center gap-1.5">
-                <Icons.Printer className="w-3.5 h-3.5" /> Imprimir Cierre
+              <button onClick={onClose} className="py-2.5 px-3 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">Volver</button>
+              <button
+                onClick={() => onConfirmCloseShift(false)}
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-lg"
+              >
+                Cerrar Caja ($0)
+              </button>
+              <button
+                onClick={() => onConfirmCloseShift(true)}
+                className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs shadow-lg flex items-center justify-center gap-1.5"
+              >
+                <Icons.Printer className="w-3.5 h-3.5" /> Imprimir & Cerrar
               </button>
             </div>
           </div>
