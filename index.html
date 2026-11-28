@@ -159,23 +159,18 @@
       CreditCard: (props) => <Icon {...props} path={<><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></>} />,
       KeyRound: (props) => <Icon {...props} path={<><path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z"/><circle cx="16.5" cy="7.5" r=".5"/></>} />,
       RefreshCw: (props) => <Icon {...props} path={<><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></>} />,
-      Info: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></>} />
+      Info: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></>} />,
+      Calendar: (props) => <Icon {...props} path={<><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></>} />
     };
 
     // =========================================================================
     // ========================== INITIAL DATA =================================
     // =========================================================================
     const INITIAL_INVENTORY = [];
-
     const INITIAL_RECIPES = [];
-
     const INITIAL_CASHIERS = [];
-
     const INITIAL_EVENTS = [];
 
-    // =========================================================================
-    // ===================== RUTINAS DE TICKET TÉRMICO =========================
-    // =========================================================================
     function generateTicketHtml(sale, format = '80mm') {
       const widthStyle = format === '58mm' ? 'max-w-[48mm] w-[48mm]' : 'max-w-[72mm] w-[72mm]';
       return (
@@ -190,14 +185,12 @@
             <div className="text-[10px] font-bold">ORDEN DE DESPACHO</div>
             <div className="text-2xl font-black my-1"># {sale.ticketNumber}</div>
           </div>
-
           <div className="border-t border-dashed border-black my-1.5" />
           <div className="flex justify-between font-bold text-[10px]">
             <span>CANT / ARTICULO</span>
             <span>IMPORTE</span>
           </div>
           <div className="border-t border-dashed border-black my-1" />
-
           {sale.items.map((item, idx) => (
             <div key={idx} className="my-1">
               <div className="flex justify-between">
@@ -209,7 +202,6 @@
               )}
             </div>
           ))}
-
           <div className="border-t border-dashed border-black my-1.5" />
           <div className="flex justify-between font-black text-sm">
             <span>TOTAL:</span>
@@ -289,7 +281,9 @@
                 <span>IMPORTE</span>
               </div>
               <div class="divider"></div>
-              ${sale.items.map((item) => `
+              ${sale.items
+                .map(
+                  (item) => `
                 <div>
                   <div class="row">
                     <span class="bold">${item.qty}x ${item.name}</span>
@@ -297,7 +291,9 @@
                   </div>
                   ${item.ingredientsSummary ? `<div class="ingredients">↳ Insumos: ${item.ingredientsSummary}</div>` : ''}
                 </div>
-              `).join('')}
+              `
+                )
+                .join('')}
               <div class="divider"></div>
               <div class="row bold" style="font-size: 14px;">
                 <span>TOTAL:</span>
@@ -331,7 +327,33 @@
           return;
         }
 
-        window.print();
+        let iframe = document.getElementById('thermal-print-frame');
+        if (!iframe) {
+          iframe = document.createElement('iframe');
+          iframe.id = 'thermal-print-frame';
+          iframe.style.position = 'fixed';
+          iframe.style.left = '0';
+          iframe.style.bottom = '0';
+          iframe.style.width = '1px';
+          iframe.style.height = '1px';
+          iframe.style.opacity = '0.01';
+          iframe.style.border = 'none';
+          document.body.appendChild(iframe);
+        }
+
+        const doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(printContent);
+        doc.close();
+
+        setTimeout(() => {
+          try {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+          } catch (e) {
+            window.print();
+          }
+        }, 300);
       } catch (err) {
         console.error('Error al imprimir ticket térmico:', err);
         window.print();
@@ -339,7 +361,7 @@
     }
 
     // =========================================================================
-    // ========================== COMPONENTE PRINCIPAL =========================
+    // ========================== MAIN COMPONENT ===============================
     // =========================================================================
     function App() {
       const [firebaseUser, setFirebaseUser] = useState(null);
@@ -354,12 +376,9 @@
       const [cashiers, setCashiers] = useState(INITIAL_CASHIERS);
       const [events, setEvents] = useState(INITIAL_EVENTS);
       const [adminPassword, setAdminPassword] = useState('admin123');
-
       const [salesHistory, setSalesHistory] = useState([]);
-
       const [purchases, setPurchases] = useState([]);
 
-      // Modales & POS States
       const [showAddCashierModal, setShowAddCashierModal] = useState(false);
       const [showPurchaseModal, setShowPurchaseModal] = useState(false);
       const [purchaseToEdit, setPurchaseToEdit] = useState(null);
@@ -371,68 +390,53 @@
       const [ticketFormat, setTicketFormat] = useState('80mm');
       const [cart, setCart] = useState([]);
 
-      // 1. Control de estado de Firebase y escucha según las reglas
       useEffect(() => {
-        let isMounted = true;
-
-        const unsubscribeAuth = auth.onAuthStateChanged((user) => {
-          if (!isMounted) return;
+        const unsub = auth.onAuthStateChanged((user) => {
           setFirebaseUser(user);
-          setIsLiveConnected(true);
         });
-
-        // 2. Suscripción a tickets (abierto para lectura según tus reglas: allow read: if true)
-        const unsubSales = db.collection('tickets').doc('tangalagua_pos_sales').onSnapshot(
-          (snap) => {
-            if (!isMounted || !snap.exists) return;
-            const data = snap.data();
-            if (data?.items && Array.isArray(data.items)) {
-              setSalesHistory(data.items);
-            }
-          },
-          (err) => console.warn('Aviso tickets listener:', err.message)
-        );
-
-        return () => {
-          isMounted = false;
-          unsubscribeAuth();
-          unsubSales();
-        };
+        return () => unsub();
       }, []);
 
-      // 3. Suscripción a colecciones de /settings (Solo cuando el usuario es admin@experienceqr.com)
       useEffect(() => {
-        if (!firebaseUser || firebaseUser.email !== 'admin@experienceqr.com') {
-          return;
-        }
-
         let isMounted = true;
-        const settingsKeys = [
-          { key: 'inventory', docId: 'tangalagua_inventory' },
-          { key: 'recipes', docId: 'tangalagua_recipes' },
-          { key: 'cashiers', docId: 'tangalagua_cashiers' },
-          { key: 'purchases', docId: 'tangalagua_purchases' }
+        const docsToListen = [
+          { key: 'sales', ref: db.collection('tickets').doc('tangalagua_pos_sales'), requireAdmin: false },
+          { key: 'inventory', ref: db.collection('settings').doc('tangalagua_inventory'), requireAdmin: true },
+          { key: 'recipes', ref: db.collection('settings').doc('tangalagua_recipes'), requireAdmin: true },
+          { key: 'cashiers', ref: db.collection('settings').doc('tangalagua_cashiers'), requireAdmin: true },
+          { key: 'purchases', ref: db.collection('settings').doc('tangalagua_purchases'), requireAdmin: true }
         ];
 
-        const unsubs = settingsKeys.map(({ key, docId }) => {
-          return db.collection('settings').doc(docId).onSnapshot(
-            (snap) => {
-              if (!isMounted || !snap.exists) return;
-              const data = snap.data();
-              if (data?.items && Array.isArray(data.items)) {
-                if (key === 'inventory') setInventory(data.items);
-                if (key === 'recipes') setRecipes(data.items);
-                if (key === 'cashiers') setCashiers(data.items);
-                if (key === 'purchases') setPurchases(data.items);
+        const isAdminLogged = firebaseUser && firebaseUser.email === 'admin@experienceqr.com';
+
+        const unsubscribers = docsToListen
+          .filter((item) => !item.requireAdmin || isAdminLogged)
+          .map(({ key, ref }) => {
+            return ref.onSnapshot(
+              (snap) => {
+                if (!isMounted) return;
+                setIsLiveConnected(true);
+                if (snap.exists) {
+                  const data = snap.data();
+                  if (data && Array.isArray(data.items)) {
+                    if (key === 'inventory') setInventory(data.items);
+                    if (key === 'recipes') setRecipes(data.items);
+                    if (key === 'cashiers') setCashiers(data.items);
+                    if (key === 'purchases') setPurchases(data.items);
+                    if (key === 'sales') setSalesHistory(data.items);
+                  }
+                }
+              },
+              (err) => {
+                console.warn(`Firestore listener [${key}] aviso:`, err.message);
+                if (isMounted) setIsLiveConnected(true);
               }
-            },
-            (err) => console.warn(`Aviso settings/${docId}:`, err.message)
-          );
-        });
+            );
+          });
 
         return () => {
           isMounted = false;
-          unsubs.forEach((unsub) => unsub());
+          unsubscribers.forEach((unsub) => unsub());
         };
       }, [firebaseUser]);
 
@@ -519,22 +523,33 @@
           setPurchaseToEdit(null);
         } else {
           const newPurchases = [invoiceData, ...purchases];
-          const newInventory = inventory.map((invItem) => {
-            const boughtItem = invoiceData.items.find((bi) => bi.inventoryId === invItem.id);
-            if (boughtItem) {
-              return {
-                ...invItem,
-                currentStockMl: invItem.currentStockMl + boughtItem.addedMl,
+          let updatedInventory = [...inventory];
+
+          invoiceData.items.forEach((boughtItem) => {
+            const idx = updatedInventory.findIndex((inv) => inv.id === boughtItem.inventoryId);
+            if (idx >= 0) {
+              updatedInventory[idx] = {
+                ...updatedInventory[idx],
+                currentStockMl: updatedInventory[idx].currentStockMl + boughtItem.addedMl,
                 costPerBottle: Math.round(boughtItem.cost / boughtItem.bottles)
               };
+            } else {
+              updatedInventory.push({
+                id: boughtItem.inventoryId,
+                name: boughtItem.name,
+                category: 'Bebidas',
+                bottleSizeMl: boughtItem.bottleSizeMl || 750,
+                currentStockMl: boughtItem.addedMl,
+                minAlertMl: (boughtItem.bottleSizeMl || 750) * 3,
+                costPerBottle: Math.round(boughtItem.cost / boughtItem.bottles)
+              });
             }
-            return invItem;
           });
 
           setPurchases(newPurchases);
-          setInventory(newInventory);
+          setInventory(updatedInventory);
           syncLiveCollection('purchases', newPurchases);
-          syncLiveCollection('inventory', newInventory);
+          syncLiveCollection('inventory', updatedInventory);
         }
         setShowPurchaseModal(false);
       };
@@ -588,6 +603,24 @@
 
       const handleDeleteItemFromCart = (recipeId) => {
         setCart((prev) => prev.filter((item) => item.id !== recipeId));
+      };
+
+      const handleConfirmCloseShift = (cashierId, shouldPrint = false) => {
+        if (shouldPrint) {
+          window.print();
+        }
+        const updatedSales = salesHistory.map((s) =>
+          s.cashierId === cashierId && !s.shiftClosed ? { ...s, shiftClosed: true } : s
+        );
+        const updatedCashiers = cashiers.map((c) =>
+          c.id === cashierId ? { ...c, initialCash: 0 } : c
+        );
+
+        setSalesHistory(updatedSales);
+        setCashiers(updatedCashiers);
+        syncLiveCollection('sales', updatedSales);
+        syncLiveCollection('cashiers', updatedCashiers);
+        setShowCloseCashModal(false);
       };
 
       const handleProcessSale = (paymentMethod) => {
@@ -653,30 +686,6 @@
         }
       };
 
-      const handleConfirmCloseShift = (cashierId, shouldPrint = false) => {
-        if (shouldPrint) {
-          window.print();
-        }
-
-        // Marcar las ventas abiertas de este cajero como cerradas para reiniciar su caja
-        const updatedSales = salesHistory.map((s) =>
-          s.cashierId === cashierId && !s.shiftClosed ? { ...s, shiftClosed: true } : s
-        );
-
-        // Reiniciar el fondo fijo y acumulado de turno de este cajero a $0
-        const updatedCashiers = cashiers.map((c) =>
-          c.id === cashierId ? { ...c, initialCash: 0, totalSales: 0 } : c
-        );
-
-        setSalesHistory(updatedSales);
-        setCashiers(updatedCashiers);
-        setCart([]);
-        setShowCloseCashModal(false);
-
-        syncLiveCollection('sales', updatedSales);
-        syncLiveCollection('cashiers', updatedCashiers);
-      };
-
       if (!session) {
         return (
           <LoginScreen
@@ -697,7 +706,6 @@
 
       return (
         <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans select-none relative">
-          {/* Contenedor DOM para impresión */}
           {lastSaleTicket && (
             <div id="active-print-ticket" className="hidden">
               {generateTicketHtml(lastSaleTicket, ticketFormat)}
@@ -778,6 +786,13 @@
                     label="Tablero Principal"
                   />
                   <SidebarBtn
+                    active={adminTab === 'REVENUE_HISTORY'}
+                    onClick={() => setAdminTab('REVENUE_HISTORY')}
+                    icon={<Icons.Calendar className="w-5 h-5" />}
+                    label="Historial Recaudación"
+                    badge={new Set(salesHistory.map((s) => s.date)).size}
+                  />
+                  <SidebarBtn
                     active={adminTab === 'ANALYTICS'}
                     onClick={() => setAdminTab('ANALYTICS')}
                     icon={<Icons.TrendingUp className="w-5 h-5" />}
@@ -842,6 +857,12 @@
                     cashiers={cashiers}
                     recipes={recipes}
                     onNavigate={(tab) => setAdminTab(tab)}
+                  />
+                )}
+                {adminTab === 'REVENUE_HISTORY' && (
+                  <RevenueHistoryView
+                    salesHistory={salesHistory}
+                    cashiers={cashiers}
                   />
                 )}
                 {adminTab === 'ANALYTICS' && (
@@ -1377,14 +1398,14 @@
             </button>
 
             <button
-              onClick={() => onNavigate('CONSIGNMENT')}
-              className="p-5 rounded-2xl bg-gradient-to-br from-indigo-900/40 to-slate-900 border border-indigo-800/40 hover:border-indigo-600 text-left transition-all"
+              onClick={() => onNavigate('REVENUE_HISTORY')}
+              className="p-5 rounded-2xl bg-gradient-to-br from-cyan-900/40 to-slate-900 border border-cyan-800/40 hover:border-cyan-600 text-left transition-all"
             >
-              <div className="w-10 h-10 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center mb-3">
-                <Icons.Handshake className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-cyan-600/20 text-cyan-400 flex items-center justify-center mb-3">
+                <Icons.Calendar className="w-5 h-5" />
               </div>
-              <h3 className="font-bold text-white text-sm">Consignación & Eventos</h3>
-              <p className="text-xs text-slate-400 mt-1">Liquidá mercadería consumida por evento y controlá el stock remanente.</p>
+              <h3 className="font-bold text-white text-sm">Historial por Fecha</h3>
+              <p className="text-xs text-slate-400 mt-1">Auditá la recaudación diaria discriminada por efectivo, QR y tarjetas.</p>
             </button>
 
             <button
@@ -1398,6 +1419,245 @@
               <p className="text-xs text-slate-400 mt-1">Monitoreá botellas abiertas y niveles mínimos de insumos en barra.</p>
             </button>
           </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // ========================= REVENUE HISTORY VIEW ==========================
+    // =========================================================================
+    function RevenueHistoryView({ salesHistory, cashiers }) {
+      const [selectedDateFilter, setSelectedDateFilter] = useState('');
+      const [expandedDate, setExpandedDate] = useState(null);
+
+      // Agrupar ventas por fecha (YYYY-MM-DD)
+      const dailySummary = useMemo(() => {
+        const grouped = {};
+
+        salesHistory.forEach((sale) => {
+          const d = sale.date || 'Sin fecha';
+          if (!grouped[d]) {
+            grouped[d] = {
+              date: d,
+              totalAmount: 0,
+              cashAmount: 0,
+              qrAmount: 0,
+              cardAmount: 0,
+              ordersCount: 0,
+              sales: [],
+              cashiersSet: new Set()
+            };
+          }
+
+          grouped[d].totalAmount += sale.total || 0;
+          if (sale.paymentMethod === 'EFECTIVO') grouped[d].cashAmount += sale.total || 0;
+          else if (sale.paymentMethod === 'MERCADO_PAGO') grouped[d].qrAmount += sale.total || 0;
+          else if (sale.paymentMethod === 'TARJETA') grouped[d].cardAmount += sale.total || 0;
+
+          grouped[d].ordersCount += 1;
+          grouped[d].sales.push(sale);
+          if (sale.cashierName) grouped[d].cashiersSet.add(sale.cashierName);
+        });
+
+        return Object.values(grouped)
+          .map((item) => ({
+            ...item,
+            cashiersList: Array.from(item.cashiersSet)
+          }))
+          .sort((a, b) => b.date.localeCompare(a.date));
+      }, [salesHistory]);
+
+      const filteredDays = useMemo(() => {
+        if (!selectedDateFilter) return dailySummary;
+        return dailySummary.filter((d) => d.date === selectedDateFilter);
+      }, [dailySummary, selectedDateFilter]);
+
+      const globalStats = useMemo(() => {
+        return filteredDays.reduce(
+          (acc, d) => ({
+            total: acc.total + d.totalAmount,
+            cash: acc.cash + d.cashAmount,
+            qr: acc.qr + d.qrAmount,
+            card: acc.card + d.cardAmount,
+            orders: acc.orders + d.ordersCount
+          }),
+          { total: 0, cash: 0, qr: 0, card: 0, orders: 0 }
+        );
+      }, [filteredDays]);
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div>
+              <h2 className="text-2xl font-black text-white">Historial de Recaudación por Fecha</h2>
+              <p className="text-xs text-slate-400">
+                Consolidado diario de ingresos en barra por medio de pago y detalle de tickets emitidos
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={selectedDateFilter}
+                onChange={(e) => setSelectedDateFilter(e.target.value)}
+                className="bg-slate-900 border border-slate-800 text-white text-xs rounded-xl px-3 py-2 outline-none focus:border-purple-500 font-mono"
+              />
+              {selectedDateFilter && (
+                <button
+                  onClick={() => setSelectedDateFilter('')}
+                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold"
+                >
+                  Ver Todas
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* KPI Totales del Período Filtrado */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+              <div className="text-slate-400 text-xs font-semibold mb-1">Total Recaudado</div>
+              <div className="text-2xl font-black text-white font-mono">
+                ${globalStats.total.toLocaleString('es-AR')}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-1">{globalStats.orders} órdenes en {filteredDays.length} jornadas</div>
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+              <div className="text-slate-400 text-xs font-semibold mb-1">Efectivo Total</div>
+              <div className="text-2xl font-black text-emerald-400 font-mono">
+                ${globalStats.cash.toLocaleString('es-AR')}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-1">Cobros en billete físico</div>
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+              <div className="text-slate-400 text-xs font-semibold mb-1">MercadoPago / QR</div>
+              <div className="text-2xl font-black text-cyan-400 font-mono">
+                ${globalStats.qr.toLocaleString('es-AR')}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-1">Transferencias y QR</div>
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+              <div className="text-slate-400 text-xs font-semibold mb-1">Tarjetas Débito/Crédito</div>
+              <div className="text-2xl font-black text-purple-400 font-mono">
+                ${globalStats.card.toLocaleString('es-AR')}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-1">Cobros por posnet</div>
+            </div>
+          </div>
+
+          {/* Listado Cronológico por Fecha */}
+          {filteredDays.length === 0 ? (
+            <div className="p-10 text-center bg-slate-900 border border-slate-800 rounded-2xl text-slate-400 text-xs">
+              No hay registros de recaudación para la fecha seleccionada.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredDays.map((day) => {
+                const isExpanded = expandedDate === day.date;
+                return (
+                  <div key={day.date} className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                    <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div className="flex items-start gap-3">
+                        <div className="w-11 h-11 rounded-xl bg-purple-600/20 border border-purple-700/40 text-purple-300 flex flex-col items-center justify-center shrink-0">
+                          <Icons.Calendar className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-base font-black text-white font-mono">{day.date}</span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 font-mono">
+                              {day.ordersCount} tickets
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            Cajeros: <span className="text-slate-200 font-semibold">{day.cashiersList.join(', ') || 'Sin registrar'}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Desglose por Medio de Pago */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono bg-slate-950 p-3 rounded-xl border border-slate-800/80">
+                        <div>
+                          <div className="text-[10px] text-slate-500 font-sans">Efectivo</div>
+                          <div className="font-bold text-emerald-400">${day.cashAmount.toLocaleString('es-AR')}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-500 font-sans">MercadoPago</div>
+                          <div className="font-bold text-cyan-400">${day.qrAmount.toLocaleString('es-AR')}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-500 font-sans">Tarjeta</div>
+                          <div className="font-bold text-purple-400">${day.cardAmount.toLocaleString('es-AR')}</div>
+                        </div>
+                        <div className="border-l border-slate-800 pl-3">
+                          <div className="text-[10px] text-slate-400 font-sans font-bold">TOTAL DÍA</div>
+                          <div className="font-black text-white text-sm">${day.totalAmount.toLocaleString('es-AR')}</div>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => setExpandedDate(isExpanded ? null : day.date)}
+                        className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all"
+                      >
+                        <span>{isExpanded ? 'Ocultar Tickets' : 'Ver Detalle'}</span>
+                        {isExpanded ? <Icons.ChevronUp className="w-3.5 h-3.5" /> : <Icons.ChevronDown className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+
+                    {/* Detalle Desplegable de Tickets del Día */}
+                    {isExpanded && (
+                      <div className="border-t border-slate-800 bg-slate-950/70 p-4 overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="text-slate-400 border-b border-slate-800 font-semibold">
+                              <th className="pb-2">Orden</th>
+                              <th className="pb-2">Hora</th>
+                              <th className="pb-2">Cajero / Barra</th>
+                              <th className="pb-2">Detalle Tragos</th>
+                              <th className="pb-2">Pago</th>
+                              <th className="pb-2 text-right">Importe</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/60 font-mono">
+                            {day.sales.map((sale) => (
+                              <tr key={sale.id} className="hover:bg-slate-900/60">
+                                <td className="py-2 font-bold text-purple-300">#{sale.ticketNumber}</td>
+                                <td className="py-2 text-slate-400">{sale.timestamp}</td>
+                                <td className="py-2 font-sans text-slate-200">
+                                  {sale.cashierName} <span className="text-[10px] text-slate-500">({sale.station})</span>
+                                </td>
+                                <td className="py-2 font-sans text-slate-300">
+                                  {sale.items.map((it) => `${it.qty}x ${it.name}`).join(', ')}
+                                </td>
+                                <td className="py-2">
+                                  <span
+                                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                      sale.paymentMethod === 'EFECTIVO'
+                                        ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/50'
+                                        : sale.paymentMethod === 'MERCADO_PAGO'
+                                        ? 'bg-cyan-950 text-cyan-400 border border-cyan-800/50'
+                                        : 'bg-purple-950 text-purple-400 border border-purple-800/50'
+                                    }`}
+                                  >
+                                    {sale.paymentMethod}
+                                  </span>
+                                </td>
+                                <td className="py-2 text-right font-black text-white">
+                                  ${(sale.total || 0).toLocaleString('es-AR')}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       );
     }
