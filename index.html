@@ -383,6 +383,7 @@
       const [showPurchaseModal, setShowPurchaseModal] = useState(false);
       const [purchaseToEdit, setPurchaseToEdit] = useState(null);
       const [showRecipeModal, setShowRecipeModal] = useState(false);
+      const [recipeToEdit, setRecipeToEdit] = useState(null);
       const [showCloseCashModal, setShowCloseCashModal] = useState(false);
       const [cashierToAssignCash, setCashierToAssignCash] = useState(null);
       const [lastSaleTicket, setLastSaleTicket] = useState(null);
@@ -576,11 +577,23 @@
         syncLiveCollection('purchases', newPurchases);
       };
 
-      const handleSaveRecipe = (newRecipe) => {
-        const updated = [...recipes, newRecipe];
+      const handleSaveRecipe = (recipeData) => {
+        let updated = [];
+        if (recipeToEdit) {
+          updated = recipes.map((r) => (r.id === recipeToEdit.id ? { ...recipeData, id: r.id } : r));
+          setRecipeToEdit(null);
+        } else {
+          updated = [...recipes, recipeData];
+        }
         setRecipes(updated);
         syncLiveCollection('recipes', updated);
         setShowRecipeModal(false);
+      };
+
+      const handleDeleteRecipe = (recipeId) => {
+        const updated = recipes.filter((r) => r.id !== recipeId);
+        setRecipes(updated);
+        syncLiveCollection('recipes', updated);
       };
 
       const handleAddToCart = (recipe) => {
@@ -921,7 +934,15 @@
                     recipes={recipes}
                     inventory={inventory}
                     purchases={purchases}
-                    onOpenRecipeModal={() => setShowRecipeModal(true)}
+                    onOpenRecipeModal={() => {
+                      setRecipeToEdit(null);
+                      setShowRecipeModal(true);
+                    }}
+                    onEditRecipe={(recipe) => {
+                      setRecipeToEdit(recipe);
+                      setShowRecipeModal(true);
+                    }}
+                    onDeleteRecipe={handleDeleteRecipe}
                   />
                 )}
                 {adminTab === 'INVENTORY' && (
@@ -994,7 +1015,11 @@
             <RecipeModal
               inventory={inventory}
               purchases={purchases}
-              onClose={() => setShowRecipeModal(false)}
+              initialData={recipeToEdit}
+              onClose={() => {
+                setShowRecipeModal(false);
+                setRecipeToEdit(null);
+              }}
               onSave={handleSaveRecipe}
             />
           )}
@@ -2376,7 +2401,9 @@
     // =========================================================================
     // ============================= RECIPES VIEW ==============================
     // =========================================================================
-    function RecipesView({ recipes, inventory, purchases, onOpenRecipeModal }) {
+    function RecipesView({ recipes, inventory, purchases, onOpenRecipeModal, onEditRecipe, onDeleteRecipe }) {
+      const [recipeToDelete, setRecipeToDelete] = useState(null);
+
       return (
         <div className="space-y-6">
           <div className="flex justify-between items-center">
@@ -2416,19 +2443,65 @@
                       ))}
                     </div>
                   </div>
+
+                  {/* Acciones Editar y Eliminar Receta */}
+                  <div className="flex gap-2 pt-3 border-t border-slate-800">
+                    <button
+                      onClick={() => onEditRecipe(recipe)}
+                      className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+                    >
+                      <Icons.Edit3 className="w-3.5 h-3.5" /> Modificar
+                    </button>
+                    <button
+                      onClick={() => setRecipeToDelete(recipe)}
+                      className="p-2 rounded-xl bg-slate-800 hover:bg-rose-900/40 text-slate-400 hover:text-rose-400 transition-all"
+                      title="Eliminar Receta"
+                    >
+                      <Icons.Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))
             )}
           </div>
+
+          {/* Modal Confirmación Eliminación de Receta */}
+          {recipeToDelete && (
+            <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl text-xs space-y-4">
+                <h3 className="text-base font-black text-white">¿Eliminar Trago de la Carta?</h3>
+                <p className="text-slate-400 leading-relaxed">
+                  ¿Estás seguro de borrar <strong className="text-white">{recipeToDelete.name}</strong>? Dejará de aparecer en las terminales TPV de los cajeros.
+                </p>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => setRecipeToDelete(null)}
+                    className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    onClick={() => {
+                      onDeleteRecipe(recipeToDelete.id);
+                      setRecipeToDelete(null);
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black shadow-lg shadow-rose-600/30"
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       );
     }
 
-    function RecipeModal({ inventory, purchases, onClose, onSave }) {
-      const [name, setName] = useState('');
-      const [category, setCategory] = useState('Tragos 1L');
-      const [price, setPrice] = useState(7000);
-      const [description, setDescription] = useState('Servido en vaso estándar');
+    function RecipeModal({ inventory, purchases, initialData, onClose, onSave }) {
+      const [name, setName] = useState(initialData?.name || '');
+      const [category, setCategory] = useState(initialData?.category || 'Tragos 1L');
+      const [price, setPrice] = useState(initialData?.price || 7000);
+      const [description, setDescription] = useState(initialData?.description || 'Servido en vaso estándar');
 
       // Extraer todos los productos/bebidas únicos cargados en las Facturas de Compra
       const availableBeverages = useMemo(() => {
@@ -2464,57 +2537,63 @@
         return Object.values(map);
       }, [purchases, inventory]);
 
-      const initialIng = availableBeverages.length > 0
-        ? { inventoryId: availableBeverages[0].id, name: availableBeverages[0].name, cc: 150 }
-        : { inventoryId: 'custom-1', name: '', cc: 150 };
+      const initialIng = initialData?.ingredients?.length > 0
+        ? initialData.ingredients
+        : availableBeverages.length > 0
+        ? [{ inventoryId: availableBeverages[0].id, name: availableBeverages[0].name, cc: 150 }]
+        : [{ inventoryId: 'custom-1', name: '', cc: 150 }];
 
-      const [ingredients, setIngredients] = useState([initialIng]);
+      const [ingredients, setIngredients] = useState(initialIng);
+
+      const handleIngredientChange = (idx, selectedInvId) => {
+        const found = availableBeverages.find((b) => b.id === selectedInvId);
+        setIngredients((prev) =>
+          prev.map((ing, i) =>
+            i === idx
+              ? { ...ing, inventoryId: selectedInvId, name: found ? found.name : '' }
+              : ing
+          )
+        );
+      };
+
+      const handleManualIngredientName = (idx, textName) => {
+        setIngredients((prev) =>
+          prev.map((ing, i) =>
+            i === idx
+              ? {
+                  ...ing,
+                  inventoryId: `inv-${textName.toLowerCase().replace(/\s+/g, '-')}`,
+                  name: textName
+                }
+              : ing
+          )
+        );
+      };
+
+      const handleCcChange = (idx, newCc) => {
+        setIngredients((prev) =>
+          prev.map((ing, i) =>
+            i === idx ? { ...ing, cc: Math.max(0, parseFloat(newCc) || 0) } : ing
+          )
+        );
+      };
 
       const handleAddIngredientRow = () => {
-        const defaultItem = availableBeverages[0] || { id: `custom-${Date.now()}`, name: '' };
-        setIngredients([
-          ...ingredients,
-          { inventoryId: defaultItem.id, name: defaultItem.name, cc: 100 }
-        ]);
-      };
-
-      const handleIngredientChange = (idx, selectedId) => {
-        const found = availableBeverages.find((b) => b.id === selectedId);
-        setIngredients(
-          ingredients.map((item, i) =>
-            i === idx
-              ? {
-                  ...item,
-                  inventoryId: selectedId,
-                  name: found ? found.name : item.name
-                }
-              : item
-          )
-        );
-      };
-
-      const handleManualIngredientName = (idx, customName) => {
-        setIngredients(
-          ingredients.map((item, i) =>
-            i === idx
-              ? {
-                  ...item,
-                  name: customName,
-                  inventoryId: `inv-${customName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')}`
-                }
-              : item
-          )
-        );
-      };
-
-      const handleCcChange = (idx, val) => {
-        setIngredients(
-          ingredients.map((item, i) => (i === idx ? { ...item, cc: parseFloat(val) || 0 } : item))
-        );
+        if (availableBeverages.length > 0) {
+          setIngredients((prev) => [
+            ...prev,
+            { inventoryId: availableBeverages[0].id, name: availableBeverages[0].name, cc: 100 }
+          ]);
+        } else {
+          setIngredients((prev) => [
+            ...prev,
+            { inventoryId: `custom-${Date.now()}`, name: '', cc: 100 }
+          ]);
+        }
       };
 
       const handleRemoveIngredient = (idx) => {
-        setIngredients(ingredients.filter((_, i) => i !== idx));
+        setIngredients((prev) => prev.filter((_, i) => i !== idx));
       };
 
       const handleSubmit = (e) => {
@@ -2523,7 +2602,7 @@
         if (!name || validIngredients.length === 0) return;
 
         onSave({
-          id: `rec-${Date.now().toString().slice(-4)}`,
+          id: initialData?.id || `rec-${Date.now().toString().slice(-4)}`,
           name,
           category,
           price: parseFloat(price) || 0,
@@ -2535,7 +2614,9 @@
       return (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-base font-black text-white mb-4">Crear Escandallo / Trago</h3>
+            <h3 className="text-base font-black text-white mb-4">
+              {initialData ? 'Modificar Escandallo / Trago' : 'Crear Escandallo / Trago'}
+            </h3>
 
             <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
               <div>
@@ -2669,7 +2750,7 @@
                   Cancelar
                 </button>
                 <button type="submit" className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black shadow-lg shadow-purple-600/30">
-                  Guardar Receta
+                  {initialData ? 'Guardar Cambios' : 'Guardar Receta'}
                 </button>
               </div>
             </form>
