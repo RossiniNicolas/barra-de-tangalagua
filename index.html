@@ -55,11 +55,8 @@
         margin: 0 !important;
         padding: 0 !important;
         display: block !important;
-        page-break-after: avoid !important;
-        page-break-inside: avoid !important;
       }
       @page {
-        size: 80mm auto;
         margin: 0mm !important;
       }
     }
@@ -190,16 +187,13 @@
             <span>CANT / ARTICULO</span>
             <span>IMPORTE</span>
           </div>
-          <div className="border-t border-dashed border-black my-1" />
+          <div class="border-t border-dashed border-black my-1" />
           {sale.items.map((item, idx) => (
-            <div key={idx} className="my-1">
-              <div className="flex justify-between">
-                <span className="font-bold">{item.qty}x {item.name}</span>
-                <span>${(item.price * item.qty).toLocaleString('es-AR')}</span>
+            <div key={idx} className="my-1.5">
+              <div className="flex justify-between items-baseline text-base">
+                <span className="font-black uppercase tracking-tight">{item.qty}x {item.name}</span>
+                <span className="font-bold text-xs">${(item.price * item.qty).toLocaleString('es-AR')}</span>
               </div>
-              {item.ingredientsSummary && (
-                <div className="text-[9px] text-gray-700 pl-2">↳ Insumos: {item.ingredientsSummary}</div>
-              )}
             </div>
           ))}
           <div className="border-t border-dashed border-black my-1.5" />
@@ -223,92 +217,102 @@
 
     function triggerThermalPrint(sale, format = '80mm') {
       try {
-        const paperWidth = format === '58mm' ? '58mm' : '80mm';
         const contentWidth = format === '58mm' ? '48mm' : '72mm';
+
         const printContent = `
           <!DOCTYPE html>
           <html>
           <head>
             <meta charset="utf-8">
-            <title>Ticket #${sale.ticketNumber} - TANGALAGUA</title>
+            <title>Ticket #${sale.ticketNumber}</title>
             <style>
               @page {
-                size: ${paperWidth} auto;
-                margin: 0mm !important;
+                margin: 0 !important;
+              }
+              * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
               }
               html, body {
-                margin: 0 !important;
-                padding: 0 !important;
-                height: fit-content !important;
-                min-height: 0 !important;
                 width: ${contentWidth};
                 max-width: ${contentWidth};
                 font-family: 'Courier New', Courier, monospace;
-                font-size: 11px;
-                line-height: 1.2;
-                color: #000;
-                background: #fff;
-                overflow: hidden;
+                font-size: 12px;
+                line-height: 1.25;
+                color: #000 !important;
+                background: #fff !important;
               }
               .ticket-wrapper {
-                padding: 2mm 1mm 1mm 1mm;
-                page-break-after: avoid;
-                page-break-inside: avoid;
+                width: 100%;
+                padding: 2mm 1mm;
               }
-              .text-center { text-align: center; }
-              .bold { font-weight: bold; }
-              .divider { border-top: 1px dashed #000; margin: 3px 0; }
-              .row { display: flex; justify-content: space-between; margin: 2px 0; }
-              .big-ticket { font-size: 22px; font-weight: 900; margin: 2px 0; text-align: center; }
-              .ingredients { font-size: 9px; color: #333; padding-left: 4px; }
+              .center { text-align: center; }
+              .bold { font-weight: 900; }
+              .sep {
+                display: block;
+                width: 100%;
+                overflow: hidden;
+                white-space: nowrap;
+                margin: 3px 0;
+                font-size: 11px;
+              }
+              .big-ticket {
+                font-size: 26px;
+                font-weight: 900;
+                margin: 2px 0;
+                text-align: center;
+              }
+              .item-block {
+                margin: 6px 0;
+              }
+              .item-title {
+                font-size: 18px;
+                font-weight: 900;
+                letter-spacing: 0.3px;
+                text-transform: uppercase;
+                display: block;
+                text-shadow: 0.4px 0 0 #000, -0.4px 0 0 #000;
+              }
+              .item-sub {
+                font-size: 13px;
+                font-weight: 700;
+                display: block;
+              }
+              .total-line {
+                font-size: 16px;
+                font-weight: 900;
+                margin: 3px 0;
+              }
             </style>
           </head>
           <body>
             <div class="ticket-wrapper">
-              <div class="text-center">
-                <div class="bold" style="font-size:15px; text-transform:uppercase;">TANGALAGUA</div>
-                <div style="font-size:10px;">BAR & DRINKS MANAGEMENT</div>
-                <div style="font-size:10px; margin-top:2px;">Fecha: ${sale.date} ${sale.timestamp}</div>
-                <div style="font-size:10px;">Barra: ${sale.station}</div>
-                <div style="font-size:10px;">Cajero: ${sale.cashierName}</div>
-                <div class="divider"></div>
+              <div class="center">
+                <div class="bold" style="font-size:15px;">TANGALAGUA</div>
+                <div style="font-size:10px;">BAR & DRINKS</div>
+                <div style="font-size:10px; margin-top:2px;">${sale.date} ${sale.timestamp}</div>
+                <div style="font-size:10px;">${sale.station} - ${sale.cashierName}</div>
+                <div class="sep">--------------------------------</div>
                 <div style="font-size:10px; font-weight:bold;">ORDEN DE DESPACHO</div>
-                <div class="big-ticket"># ${sale.ticketNumber}</div>
+                <div class="big-ticket">#${sale.ticketNumber}</div>
               </div>
-              <div class="divider"></div>
-              <div class="row bold" style="font-size:10px;">
-                <span>CANT / ARTICULO</span>
-                <span>IMPORTE</span>
-              </div>
-              <div class="divider"></div>
+              <div class="sep">--------------------------------</div>
               ${sale.items
                 .map(
                   (item) => `
-                <div>
-                  <div class="row">
-                    <span class="bold">${item.qty}x ${item.name}</span>
-                    <span>$${(item.price * item.qty).toLocaleString('es-AR')}</span>
-                  </div>
-                  ${item.ingredientsSummary ? `<div class="ingredients">↳ Insumos: ${item.ingredientsSummary}</div>` : ''}
+                <div class="item-block">
+                  <strong class="item-title"><b>${item.qty}X ${item.name.toUpperCase()}</b></strong>
+                  <span class="item-sub">$${(item.price * item.qty).toLocaleString('es-AR')}</span>
                 </div>
               `
                 )
                 .join('')}
-              <div class="divider"></div>
-              <div class="row bold" style="font-size: 14px;">
-                <span>TOTAL:</span>
-                <span>$${sale.total.toLocaleString('es-AR')}</span>
-              </div>
-              <div class="row" style="font-size: 10px;">
-                <span>Forma de Pago:</span>
-                <span class="bold">${sale.paymentMethod}</span>
-              </div>
-              <div class="divider"></div>
-              <div class="text-center" style="margin-top: 4px; padding-bottom: 1mm;">
-                <div class="bold" style="font-size: 11px;">CANJEAR EN BARRA</div>
-                <div style="font-size: 8px;">Válido únicamente para la noche de emisión</div>
-                <div style="letter-spacing: 2px; margin-top: 2px; font-size: 10px;">* ${sale.id} *</div>
-              </div>
+              <div class="sep">--------------------------------</div>
+              <div class="total-line">TOTAL: $${sale.total.toLocaleString('es-AR')}</div>
+              <div style="font-size:11px; font-weight:bold;">PAGO: ${sale.paymentMethod}</div>
+              <div class="sep">--------------------------------</div>
+              <div class="center bold" style="font-size:11px;">CANJEAR EN BARRA (*${sale.id}*)</div>
             </div>
           </body>
           </html>
